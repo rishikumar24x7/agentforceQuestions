@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Quiz – Agentforce & Copilot</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #0f172a;          /* slate-900 */
+      --panel: #111827;       /* gray-900 */
+      --text: #e5e7eb;        /* gray-200 */
+      --muted: #9ca3af;       /* gray-400 */
+      --accent: #38bdf8;      /* sky-400 */
+      --correct: #22c55e;     /* green-500 */
+      --wrong: #ef4444;       /* red-500 */
+      --border: #1f2937;      /* gray-800 */
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container {
+      width: 100%;
+      max-width: 860px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+    header, footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    header h1 {
+      font-size: 20px;
+      margin: 0;
+      letter-spacing: 0.2px;
+    }
+    .meta {
+      display: flex;
+      gap: 10px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .question-card {
+      border-top: 1px solid var(--border);
+      padding-top: 18px;
+    }
+    .qid {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+    .qtext {
+      font-size: 18px;
+      line-height: 1.5;
+      margin: 0 0 16px;
+    }
+    .options {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #0b1220;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.2s ease;
+    }
+    .option:hover {
+      border-color: #374151;
+      background: #0a1324;
+    }
+    .option input {
+      margin-top: 3px;
+      accent-color: var(--accent);
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    button {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0b1325;
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.02s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    button:hover {
+      background: #0c1630;
+      border-color: #374151;
+    }
+    button:active {
+      transform: translateY(1px);
+    }
+    .primary {
+      border-color: #1e293b;
+      background: #0a172f;
+      color: var(--accent);
+    }
+    .disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .feedback {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0c1222;
+      display: none;
+      gap: 8px;
+    }
+    .feedback.show {
+      display: grid;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .badge.correct { background: #052e17; color: var(--correct); border: 1px solid #14532d; }
+    .badge.wrong   { background: #2a0a0a; color: var(--wrong);   border: 1px solid #7f1d1d; }
+    .reasoning {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .nav {
+      margin-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .progress {
+      width: 100%;
+      height: 8px;
+      background: #09101f;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0 0;
+    }
+    .bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22d3ee, #38bdf8, #60a5fa);
+      transition: width 0.25s ease;
+    }
+    footer {
+      margin-top: 16px;
+    }
+    .score {
+      font-size: 14px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Agentforce & Copilot Quiz</h1>
+      <div class="meta">
+        <span id="count">0 / 0</span>
+        <span>•</span>
+        <span id="status">Unanswered</span>
+      </div>
+    </header>
+
+    <div class="progress">
+      <div class="bar" id="progressBar"></div>
+    </div>
+
+    <main class="question-card">
+      <div class="qid" id="qid">Question #</div>
+      <p class="qtext" id="qtext">Loading question…</p>
+
+      <form class="options" id="options" aria-label="Answer options"></form>
+
+      <div class="actions">
+        <button id="submitBtn" class="primary">Check answer</button>
+        <button id="resetBtn" type="button">Clear selection</button>
+      </div>
+
+      <div class="feedback" id="feedback">
+        <span class="badge" id="resultBadge">Result</span>
+        <div class="reasoning" id="reasoning"></div>
+      </div>
+
+      <div class="nav">
+        <div>
+          <button id="prevBtn" type="button">← Previous</button>
+          <button id="nextBtn" type="button">Next →</button>
+        </div>
+        <div>
+          <button id="restartBtn" type="button">Restart</button>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <div class="score" id="score">Score: 0 correct</div>
+      <div class="score" id="progressText">Progress: 0%</div>
+    </footer>
+  </div>
+
+  <script type="module">
+    import QUESTIONS from './questions.js';
+
+    // State
+    let index = 0;
+    let score = 0;
+    const answered = new Map(); // id -> {selectedKey, isCorrect}
+
+    // Elements
+    const countEl = document.getElementById('count');
+    const statusEl = document.getElementById('status');
+    const qidEl = document.getElementById('qid');
+    const qtextEl = document.getElementById('qtext');
+    const optionsEl = document.getElementById('options');
+    const submitBtn = document.getElementById('submitBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const feedbackEl = document.getElementById('feedback');
+    const resultBadgeEl = document.getElementById('resultBadge');
+    const reasoningEl = document.getElementById('reasoning');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const scoreEl = document.getElementById('score');
+    const progressTextEl = document.getElementById('progressText');
+    const progressBarEl = document.getElementById('progressBar');
+
+    // Helpers
+    function renderQuestion(i) {
+      const q = QUESTIONS[i];
+      if (!q) return;
+
+      const total = QUESTIONS.length;
+      countEl.textContent = `${i + 1} / ${total}`;
+      qidEl.textContent = `Question ${q.id}`;
+      qtextEl.textContent = q.text;
+
+      // Build options
+      optionsEl.innerHTML = '';
+      q.options.forEach(opt => {
+        const id = `opt-${q.id}-${opt.key}`;
+        const wrap = document.createElement('label');
+        wrap.className = 'option';
+        wrap.setAttribute('for', id);
+
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'answer';
+        input.value = opt.key;
+        input.id = id;
+
+        const text = document.createElement('div');
+        text.innerHTML = `<strong>${opt.key}:</strong> ${opt.label}`;
+
+        wrap.appendChild(input);
+        wrap.appendChild(text);
+        optionsEl.appendChild(wrap);
+      });
+
+      // Restore selection if answered
+      const prev = answered.get(q.id);
+      if (prev?.selectedKey) {
+        const radio = optionsEl.querySelector(`input[value="${prev.selectedKey}"]`);
+        if (radio) radio.checked = true;
+      }
+
+      // Feedback visibility
+      showFeedback(prev ? prev.isCorrect : null, prev ? q.reasoning : '');
+      statusEl.textContent = prev ? (prev.isCorrect ? 'Correct' : 'Incorrect') : 'Unanswered';
+
+      // Nav/button states
+      prevBtn.classList.toggle('disabled', i === 0);
+      nextBtn.classList.toggle('disabled', i === total - 1);
+
+      // Progress
+      const progressPercent = Math.round(((i) / (total - 1)) * 100);
+      progressBarEl.style.width = `${progressPercent}%`;
+      progressTextEl.textContent = `Progress: ${progressPercent}%`;
+
+      // Score
+      scoreEl.textContent = `Score: ${score} correct`;
+    }
+
+    function getSelectedKey() {
+      const sel = optionsEl.querySelector('input[name="answer"]:checked');
+      return sel ? sel.value : null;
+    }
+
+    function showFeedback(isCorrect, reasoningText) {
+      if (isCorrect === null || isCorrect === undefined) {
+        feedbackEl.classList.remove('show');
+        return;
+      }
+      feedbackEl.classList.add('show');
+      resultBadgeEl.className = `badge ${isCorrect ? 'correct' : 'wrong'}`;
+      resultBadgeEl.textContent = isCorrect ? 'Correct' : 'Incorrect';
+      reasoningEl.textContent = reasoningText || '';
+    }
+
+    function checkAnswer() {
+      const q = QUESTIONS[index];
+      const selectedKey = getSelectedKey();
+      if (!selectedKey) {
+        statusEl.textContent = 'Please select an option';
+        return;
+      }
+      const isCorrect = selectedKey === q.correctKey;
+      const wasAnswered = answered.has(q.id);
+      answered.set(q.id, { selectedKey, isCorrect });
+
+      if (isCorrect && !wasAnswered) score += 1;
+      if (!isCorrect && wasAnswered && answered.get(q.id).isCorrect) score -= 1; // if flipping from correct to wrong
+
+      statusEl.textContent = isCorrect ? 'Correct' : 'Incorrect';
+      showFeedback(isCorrect, q.reasoning);
+      scoreEl.textContent = `Score: ${score} correct`;
+    }
+
+    function clearSelection() {
+      const radios = optionsEl.querySelectorAll('input[name="answer"]');
+      radios.forEach(r => r.checked = false);
+      const q = QUESTIONS[index];
+      // Do not erase previous correctness; just hide feedback until next check
+      statusEl.textContent = 'Unanswered';
+      showFeedback(null);
+    }
+
+    function goNext() {
+      if (index < QUESTIONS.length - 1) {
+        index += 1;
+        renderQuestion(index);
+      }
+    }
+    function goPrev() {
+      if (index > 0) {
+        index -= 1;
+        renderQuestion(index);
+      }
+    }
+    function restart() {
+      index = 0;
+      score = 0;
+      answered.clear();
+      renderQuestion(index);
+    }
+
+    // Events
+    submitBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      checkAnswer();
+    });
+    resetBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      clearSelection();
+    });
+    nextBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      goNext();
+    });
+    prevBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      goPrev();
+    });
+    restartBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      restart();
+    });
+
+    // Init
+    renderQuestion(index);
+  </script>
+</body>
+</html>
